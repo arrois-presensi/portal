@@ -1,0 +1,17 @@
+{
+  "name": "Portal Ar-Rois",
+  "short_name": "Ar-Rois",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f4",
+  "theme_color": "#0f766e",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "ikon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
