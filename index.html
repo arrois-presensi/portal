@@ -218,7 +218,10 @@ function presensi() {
     var l = Array.isArray(d) ? d : [];
     var hit = { hadir: 0, alpa: 0, lain: 0 };
     l.forEach(function (x) { var s = String(x.status).toLowerCase(); if (/hadir|tepat/.test(s)) hit.hadir++; else if (/alpa/.test(s)) hit.alpa++; else hit.lain++; });
-    $('isi').innerHTML = '<div class="pesan p-biru">Presensi dilakukan di aplikasi HP atau HP Presensi Umum. Di sini hanya riwayatnya.</div>' +
+    $('isi').innerHTML = (adalahIPhone() && !S.profil.wali ? '<div class="kartu"><h2>Presensi Asrama (iPhone)</h2>' +
+        '<p class="redup" style="margin-top:0">Khusus pengguna iPhone/iPad. Wajib di area pondok, lokasi menyala, dan selfie langsung. Tercatat sebagai presensi <b>WEB</b> dan diperiksa pengurus lorong.</p>' +
+        '<button class="utama" id="paMulai" onclick="presensiAsramaWeb()">📷 Presensi Asrama Sekarang</button><div id="paInfo" class="redup" style="margin-top:8px"></div></div>'
+      : '<div class="pesan p-biru">Presensi dilakukan di aplikasi HP atau HP Presensi Umum. Di sini hanya riwayatnya.</div>') +
       '<div class="kartu"><h2>Ringkasan (' + l.length + ' presensi terakhir)</h2><div class="angka"><div><b>' + hit.hadir + '</b><span>Hadir</span></div>' +
       '<div><b style="color:#b91c1c">' + hit.alpa + '</b><span>Alpa</span></div><div><b style="color:#c2410c">' + hit.lain + '</b><span>Lainnya</span></div></div></div>' +
       '<div class="kartu"><h2>Riwayat presensi asrama &amp; ngaji</h2>' + (l.length ? l.map(barisPresensi).join('') : '<div class="kosong">Belum ada data.</div>') + '</div>' +
@@ -246,7 +249,7 @@ function izinSaya() {
       '<p class="redup" style="margin-bottom:0">Alur: Keamanan → Admin. Status dan surat jalan juga tampil di aplikasi.</p></div>' +
       '<div class="kartu"><h2>Izin saya</h2>' + (l.length ? l.map(function (x) {
         return '<div class="item"><div class="kiri"><div class="judul">' + esc(x.jenisIzin) + '</div><div class="redup">' + esc(x.tglMulai) + ' s.d ' + esc(x.tglSelesai) + '<br>' + esc(x.alasan) +
-          (x.statusAkhir === 'Disetujui Admin' ? '<br><b>Kode izin: ' + esc(x.idIzin) + '</b> (tunjukkan ke petugas gerbang)' : '') + '</div></div><div><span class="badge ' + warnaStatus(x.statusAkhir) + '">' + esc(x.statusAkhir) + '</span></div></div>';
+          (/^Disetujui/.test(x.statusAkhir) ? '<br><b>Kode izin: ' + esc(x.idIzin) + '</b> (tunjukkan ke petugas gerbang)' : '') + '</div></div><div><span class="badge ' + warnaStatus(x.statusAkhir) + '">' + esc(x.statusAkhir) + '</span></div></div>';
       }).join('') : '<div class="kosong">Belum ada izin.</div>') + '</div>';
   });
 }
@@ -260,7 +263,7 @@ function ajukanIzin() {
   api('AjukanIzinSantri', { idIzin: 'IZN-' + kini.getTime(), namaSantri: S.profil.santri.nama, lorong: S.profil.santri.lorong || '-', jenisIzin: $('zJenis').value,
     tglMulai: keTglId(a) + ' ' + $('zJm').value, tglSelesai: keTglId(b) + ' ' + $('zJs').value, alasan: al, diajukanOleh: 'Santri (web)', statusAkhir: 'Menunggu Keamanan',
     waktuPengajuan: tglId(kini) + ' ' + ('0' + kini.getHours()).slice(-2) + ':' + ('0' + kini.getMinutes()).slice(-2) },
-    function (d) { toast(d.status === 'success' ? 'Izin diajukan. Menunggu Keamanan.' : (d.message || 'Gagal.')); izinSaya(); },
+    function (d) { toast(d.status === 'success' ? 'Izin diajukan. Menunggu ACC Keamanan, Pendidikan, atau Admin.' : (d.message || 'Gagal.')); izinSaya(); },
     function (m) { toast(m); $('zKirim').disabled = false; $('zKirim').textContent = 'Ajukan'; });
 }
 
@@ -490,6 +493,7 @@ var MENU = {
   lurah: [['tetap', '🏢', 'Tetap Pondok'], ['presensi', '📋', 'Presensi'], ['ronda', '🌙', 'Ronda'], ['jadwal', '🗓️', 'Jadwal'], ['kalender', '📅', 'Kalender']],
   kebersihan: [['roan', '🧹', 'ROAN'], ['jadwal', '🗓️', 'Jadwal'], ['tukar', '🔁', 'Tukar'], ['kalender', '📅', 'Kalender']],
   dokumentasi: [['award', '🏆', 'Award']],
+  pendidikan: [['izin', '📝', 'Izin']],
   peribadatan: [['izin', '📝', 'Izin'], ['ngaji', '📖', 'Ngaji'], ['takzir', '⚖️', 'Takziran']],
   bendahara: [['bendahara', '💰', 'Syahriah'], ['bukti', '🧾', 'Bukti bayar']],
   lorong: [['presensi', '📋', 'Presensi'], ['tetap', '🏢', 'Tetap Pondok']],
@@ -498,7 +502,7 @@ var MENU = {
 function menuSaya() { return MENU[ST.peran] || [['kosong', 'ℹ️', 'Info']]; }
 function mulaiStaf() {
   var m = menuSaya();
-  $('app').innerHTML = '<header><div class="baris"><div><h1>' + esc(ST.nama) + '</h1><div class="sub">' + esc(ST.jabatan || ({ admin: 'Admin', keamanan: 'Pengurus Keamanan', lurah: 'Lurah / Ketua', lorong: 'Pengurus Lorong', pengampu: 'Ustadz / Pengampu', bendahara: 'Bendahara', kebersihan: 'Pengurus Kebersihan', dokumentasi: 'Dokumentasi', peribadatan: 'Pengurus Peribadatan' })[ST.peran] || ST.peran) + '</div></div>' +
+  $('app').innerHTML = '<header><div class="baris"><div><h1>' + esc(ST.nama) + '</h1><div class="sub">' + esc(ST.jabatan || ({ admin: 'Admin', keamanan: 'Pengurus Keamanan', lurah: 'Lurah / Ketua', lorong: 'Pengurus Lorong', pengampu: 'Ustadz / Pengampu', bendahara: 'Bendahara', kebersihan: 'Pengurus Kebersihan', dokumentasi: 'Dokumentasi', peribadatan: 'Pengurus Peribadatan', pendidikan: 'Pengurus Pendidikan' })[ST.peran] || ST.peran) + '</div></div>' +
     '<div>' + (S.token ? '<button class="btn-keluar" onclick="ST={token:\'\'};simpan(\'arrois_staf\',null);mulai()">⇦ Santri</button> ' : '') + '<button class="btn-keluar" onclick="keluarStaf()">Keluar</button></div></div></header><main id="isi"></main>' +
     '<nav>' + m.map(function (t) { return '<button id="s_' + t[0] + '" onclick="bukaStaf(\'' + t[0] + '\')"><span class="ik">' + t[1] + '</span>' + t[2] + '</button>'; }).join('') + '</nav>';
   bukaStaf(ST.tab || m[0][0]);
@@ -578,28 +582,71 @@ function vNgaji() {
   });
 }
 
+// riwayat izin (30 hari & semester) di bawah nama pemohon; dihitung server
+function muatCatatanIzin(lanjut) {
+  staf('get', 'get_catatan_izin', {}, function (d) { W.catIzin = sukses(d) ? d : { gagal: true }; lanjut(); }, function () { W.catIzin = { gagal: true }; lanjut(); });
+}
+function chipIzin(x) {
+  var c = W.catIzin; if (!c) return '<div class="redup">Memuat riwayat izin…</div>';
+  if (c.gagal) return '<div class="redup" style="color:#b91c1c">Riwayat izin belum bisa dimuat.</div>';
+  var n = function (v) { return String(v || '').trim().toLowerCase(); }, k = (c.data || {})[n(x.namaSantri) + '|' + n(x.kamar)];
+  if (!k) return '';
+  return '<div style="display:flex;flex-wrap:wrap;gap:5px;margin:6px 0">' + k.chip.map(function (h) { return '<span class="badge b-' + esc(h.w) + '" style="white-space:normal">' + esc(h.t) + '</span>'; }).join('') + '</div>' +
+    (k.rincian ? '<div class="redup">' + esc(k.rincian) + '</div>' : '') + (c.tanpaPresensi ? '<div class="redup">Data presensi belum bisa dimuat.</div>' : '');
+}
 function vIzin() {
+  W.catIzin = null;
   staf('get', 'get_semua_izin', { token: ST.token }, function (d) {
-    var l = (Array.isArray(d) ? d.slice().reverse() : []).filter(function (x) { return dalamCakupan(x.kamar); });
-    var def = ST.peran === 'keamanan' ? 'Menunggu Keamanan' : (ST.peran === 'peribadatan' ? 'Disetujui Admin' : 'Menunggu Persetujuan Admin');
-    var f = ST._fIzin || def;
-    var tampil = l.filter(function (x) { return f === 'Semua' || x.statusAkhir === f; }).slice(0, 80);
-    var pilih = ['Menunggu Keamanan', 'Menunggu Persetujuan Admin', 'Disetujui Admin', 'Semua'];
-    $('isi').innerHTML = '<div class="kartu"><h2>Izin santri</h2><select onchange="ST._fIzin=this.value;vIzin()">' + pilih.map(function (p) {
-      return '<option' + (p === f ? ' selected' : '') + '>' + p + ' (' + (p === 'Semua' ? l.length : l.filter(function (x) { return x.statusAkhir === p; }).length) + ')</option>';
-    }).join('') + '</select></div><div class="kartu">' + (tampil.length ? tampil.map(function (x) {
-      var boleh = (ST.peran === 'keamanan' && x.statusAkhir === 'Menunggu Keamanan') || (ST.peran === 'admin' && /^Menunggu/.test(x.statusAkhir));
-      return '<div class="item"><div class="kiri"><div class="judul">' + esc(x.namaSantri) + ' • ' + esc(x.kamar) + '</div><div class="redup">' + esc(x.jenisIzin) + ': ' + esc(x.tglMulai) + ' s.d ' + esc(x.tglSelesai) +
-        '<br>' + esc(x.alasan) + '<br>Diajukan ' + esc(x.waktuPengajuan) + ' oleh ' + esc(x.diajukanOleh) + '</div>' +
-        (boleh ? '<div class="dua" style="margin-top:8px"><button class="kedua" onclick="putusIzin(\'' + esc(x.idIzin) + '\',\'ACC\')">✅ ACC</button><button class="bahaya" onclick="putusIzin(\'' + esc(x.idIzin) + '\',\'TOLAK\')">Tolak</button></div>' : '') +
-        '</div><div><span class="badge ' + warnaStatus(x.statusAkhir) + '">' + esc(x.statusAkhir) + '</span></div></div>';
-    }).join('') : '<div class="kosong">Tidak ada izin.</div>') + '</div>';
+    W.izinStaf = (Array.isArray(d) ? d.slice().reverse() : []).filter(function (x) { return dalamCakupan(x.kamar); });
+    gambarIzin();
+    muatCatatanIzin(function () { if (ST.tab === 'izin') gambarIzin(); });
   });
+}
+function gambarIzin() {
+  var l = W.izinStaf || [], c = W.catIzin || {}, bertahap = !!c.bertahap, f = ST._fIzin || (ST.peran === 'peribadatan' ? 'Disetujui' : 'Menunggu');
+  var cocok = function (x, p) { return p === 'Semua' || String(x.statusAkhir).indexOf(p) === 0; };
+  var tampilL = l.filter(function (x) { return cocok(x, f); }).slice(0, 80);
+  $('isi').innerHTML = '<div class="kartu"><h2>Izin santri</h2><select onchange="ST._fIzin=this.value;gambarIzin()">' + [['Menunggu', 'Menunggu ACC'], ['Disetujui', 'Disetujui'], ['Ditolak', 'Ditolak'], ['Semua', 'Semua']].map(function (p) {
+    return '<option value="' + p[0] + '"' + (p[0] === f ? ' selected' : '') + '>' + p[1] + ' (' + l.filter(function (x) { return cocok(x, p[0]); }).length + ')</option>';
+  }).join('') + '</select>' + (c.semester ? '<p class="redup">Catatan semester ' + esc(c.semester) + ', dihitung sejak ' + esc(c.mulai) + '</p>' +
+    (ST.peran !== 'peribadatan' ? btn('🕘 Semester lalu', 'vSemesterLalu()') : '') + (ST.peran === 'admin' ? btn('⏭️ Mulai semester baru', 'pindahSemester()') + (c.bisaBatal ? btn('↩️ Batalkan pindah', 'batalSemester()') : '') : '') : '') +
+    '</div><div class="kartu">' + (tampilL.length ? tampilL.map(function (x) {
+    var tunggu = /^Menunggu/.test(x.statusAkhir);
+    var boleh = tunggu && (ST.peran === 'admin' || ((ST.peran === 'keamanan' || ST.peran === 'pendidikan') && (!bertahap || x.statusAkhir === 'Menunggu Keamanan')));
+    return '<div class="item" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><div class="judul">' + esc(x.namaSantri) + ' • ' + esc(x.kamar) + '</div><div><span class="badge ' + warnaStatus(x.statusAkhir) + '">' + esc(tunggu && !bertahap ? 'Menunggu ACC' : x.statusAkhir) + '</span></div></div>' +
+      chipIzin(x) + '<div class="redup">' + esc(x.jenisIzin) + ': ' + esc(x.tglMulai) + ' s.d ' + esc(x.tglSelesai) +
+      '<br>' + esc(x.alasan) + '<br>Diajukan ' + esc(x.waktuPengajuan) + ' oleh ' + esc(x.diajukanOleh) + '</div>' +
+      (boleh ? '<div class="dua" style="margin-top:8px"><button class="kedua" onclick="putusIzin(\'' + esc(x.idIzin) + '\',\'ACC\')">✅ ACC</button><button class="bahaya" onclick="putusIzin(\'' + esc(x.idIzin) + '\',\'TOLAK\')">Tolak</button></div>' : '') + '</div>';
+  }).join('') : '<div class="kosong">Tidak ada izin.</div>') + '</div>';
 }
 function putusIzin(id, aksi) {
   if (!confirm((aksi === 'ACC' ? 'ACC' : 'Tolak') + ' izin ini?')) return;
-  var op = ST.peran === 'keamanan' ? 'KeputusanKeamanan' : 'ProsesPersetujuanIzin';
+  var op = ST.peran === 'admin' ? 'ProsesPersetujuanIzin' : 'KeputusanKeamanan';
   staf('post', op, { idIzin: id, id_izin: id, aksi: aksi, tindakan: aksi, petugas: ST.nama }, function (d) { toast(d.status === 'success' ? 'Tersimpan: ' + (d.statusBaru || '') : (d.message || 'Gagal.')); vIzin(); });
+}
+function pindahSemester() {
+  var c = W.catIzin, v = prompt('Mulai catatan semester baru?\n\nCatatan ' + c.semester + ' disimpan dan tetap bisa dilihat. Tidak ada data yang dihapus. Hitungan di bawah nama santri dimulai lagi dari nol.\n\nSemester baru:', c.berikut);
+  if (v === null) return;
+  toast('Menyimpan catatan semester, tunggu sebentar…');
+  staf('post', 'PindahSemesterCatatan', { semester: v.trim() }, function (d) { if (pesanHasil(d)) vIzin(); });
+}
+function batalSemester() {
+  if (!confirm('Kembali ke catatan ' + W.catIzin.riwayat[0].label + '?')) return;
+  staf('post', 'PindahSemesterCatatan', { aksi: 'batal' }, function (d) { if (pesanHasil(d)) vIzin(); });
+}
+function vSemesterLalu(smt) {
+  var r = (W.catIzin || {}).riwayat || [], kembali = btn('← Kembali ke izin', 'vIzin()');
+  if (!r.length) { $('isi').innerHTML = '<div class="kartu"><h2>Semester lalu</h2><p class="redup">Belum ada semester yang ditutup.</p>' + kembali + '</div>'; return; }
+  smt = smt || r[0].label;
+  staf('get', 'get_catatan_semester', { semester: smt }, function (d) {
+    if (!sukses(d)) return gagalTampil(d);
+    var l = d.data || [], n = function (v, t) { return v ? ' • ' + t + ' ' + v + 'x' : ''; };
+    $('isi').innerHTML = '<div class="kartu"><h2>Semester lalu</h2><select onchange="vSemesterLalu(this.value)">' + r.map(function (x) { return '<option' + (x.label === smt ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' + kembali + '</div>' +
+      '<div class="kartu">' + (l.length ? l.map(function (x) {
+        return '<div class="item"><div class="kiri"><div class="judul">' + esc(x.nama) + ' • ' + esc(x.kamar) + '</div><div class="redup">Izin ' + x.izin + 'x (' + x.hari + ' hari) • terlambat kembali ' + x.telat + 'x' +
+          n(x.ditolak, 'ditolak') + n(x.asramaTerlambat, 'terlambat asrama') + n(x.asramaAlpa, 'alpa asrama') + n(x.ngajiAlpa, 'alpa ngaji') + n(x.roan, 'bolos ROAN') + n(x.ronda, 'bolos Ronda') + (x.poin ? ' • poin pelanggaran ' + x.poin : '') + '</div></div></div>';
+      }).join('') : kosong('Tidak ada catatan.')) + '</div>';
+  });
 }
 
 function vBukti() {
@@ -639,17 +686,29 @@ function vTetap() {
       '<p class="redup" style="margin-top:0">Hari ini ' + esc(d.tanggal) + (d.wifiWajib ? ' • Wi-Fi hanya untuk yang konfirmasi' : '') + '</p>' +
       '<div class="angka"><div><b>' + (j.tetap || 0) + '</b><span>Tetap</span></div><div><b>' + (j.pulang || 0) + '</b><span>Pulang</span></div><div><b style="color:#c2410c">' + (j.belum || 0) + '</b><span>Belum</span></div><div><b>' + (j.total || 0) + '</b><span>Aktif</span></div></div></div>' +
       '<div class="dua" style="margin-bottom:8px"><button class="kedua" style="' + (t === 'tetap' ? 'background:#ccfbf1' : '') + '" onclick="ST._tabT=\'tetap\';vTetap()">Tetap (' + (d.tetap || []).length + ')</button>' +
-      '<button class="kedua" style="' + (t === 'belum' ? 'background:#ccfbf1' : '') + '" onclick="ST._tabT=\'belum\';vTetap()">Belum konfirmasi (' + (d.belum || []).length + ')</button></div>' +
+      '<button class="kedua" style="' + (t === 'belum' ? 'background:#ccfbf1' : '') + '" onclick="ST._tabT=\'belum\';vTetap()">Belum (' + (d.belum || []).length + ')</button>' +
+      '<button class="kedua" style="' + (t === 'kecuali' ? 'background:#ccfbf1' : '') + '" onclick="ST._tabT=\'kecuali\';vTetap()">Dikecualikan (' + (d.kecuali || []).length + ')</button></div>' +
       '<input placeholder="Cari nama/kamar" value="' + esc(ST._cariT || '') + '" onchange="ST._cariT=this.value;vTetap()" style="margin-bottom:10px">';
     if (t === 'tetap') h += '<div class="kartu">' + ((d.tetap || []).filter(cocok).map(function (x) {
       return '<div class="item"><div class="kiri"><div class="judul">' + esc(x.nama) + ' • ' + esc(x.kamar) + '</div><div class="redup">' + esc(x.tglMulai) + ' s.d ' + esc(x.tglSelesai) + (x.berlaku ? '' : ' • belum mulai') +
         '<br>Alasan: ' + esc(x.alasan) + '<br>Dikirim ' + esc(x.dibuat) + '</div></div><div><button class="bahaya" onclick="batalTetap(\'' + esc(x.id) + '\')">Batalkan</button></div></div>';
     }).join('') || '<div class="kosong">Belum ada.</div>') + '</div>';
-    else h += '<div class="kartu">' + ((d.belum || []).filter(cocok).map(function (x) {
-      return '<div class="item"><div class="kiri"><div class="judul">' + esc(x.nama) + '</div><div class="redup">Kamar ' + esc(x.kamar) + '</div></div></div>';
-    }).join('') || '<div class="kosong">Semua sudah konfirmasi / pulang.</div>') + '</div>';
+    else if (t === 'belum') { W.tBelum = d.belum || []; h += '<div class="kartu">' + (W.tBelum.filter(cocok).map(function (x) {
+      return '<div class="item"><div class="kiri"><div class="judul">' + esc(x.nama) + '</div><div class="redup">Kamar ' + esc(x.kamar) + '</div></div>' +
+        (d.admin ? '<div>' + btn('Kecualikan', 'aturKecuali(\'tBelum\',' + W.tBelum.indexOf(x) + ',true)') + '</div>' : '') + '</div>';
+    }).join('') || '<div class="kosong">Semua sudah konfirmasi / pulang.</div>') + '</div>'; }
+    else { W.tKec = d.kecuali || []; h += '<div class="kartu"><p class="redup" style="margin-top:0">Tidak ikut aturan perpulangan: Wi-Fi tetap menyala tanpa konfirmasi. Tambah dari tab "Belum".</p>' +
+      (W.tKec.filter(cocok).map(function (x) {
+        return '<div class="item"><div class="kiri"><div class="judul">' + esc(x.nama) + '</div><div class="redup">Kamar ' + esc(x.kamar) + '</div></div>' +
+          (d.admin ? '<div>' + btn('Batalkan', 'aturKecuali(\'tKec\',' + W.tKec.indexOf(x) + ',false)', 'bahaya') + '</div>' : '') + '</div>';
+      }).join('') || '<div class="kosong">Belum ada.</div>') + '</div>'; }
     $('isi').innerHTML = h;
   });
+}
+function aturKecuali(daftar, i, ya) {
+  var x = W[daftar][i];
+  if (!confirm(ya ? 'Kecualikan ' + x.nama + '? Wi-Fi tetap menyala saat perpulangan tanpa konfirmasi.' : 'Batalkan pengecualian ' + x.nama + '?')) return;
+  staf('post', 'DaftarTetapPondok', { aksi: ya ? 'kecualikan' : 'batalKecuali', idSantri: x.idSantri || '', nama: x.nama, kamar: x.kamar }, function (d) { if (pesanHasil(d)) vTetap(); });
 }
 function batalTetap(id) {
   var a = prompt('Alasan membatalkan (santri akan diberi tahu):', 'Ternyata pulang'); if (a === null) return;
@@ -751,7 +810,10 @@ function detailSantri(i) {
     '<button class="kedua" onclick="aksiSantri(\'wifiubah\')">📶 Ubah akun Wi-Fi</button>' +
     '<button class="kedua" onclick="aksiSantri(\'blokir\')">🚫 Blokir Wi-Fi</button>' +
     '<button class="kedua" onclick="aksiSantri(\'buka\')">🔓 Buka blokir Wi-Fi</button>' +
-    '<button class="kedua" onclick="aksiSantri(\'reset_password\')">🔑 Sandi Wi-Fi baru</button></div></div>';
+    '<button class="kedua" onclick="aksiSantri(\'reset_password\')">🔑 Sandi Wi-Fi baru</button>' +
+    '<button class="kedua" onclick="aksiSantri(\'bebaskan\')">🧑‍🏫 Bebas aturan Wi-Fi</button>' +
+    '<button class="kedua" onclick="aksiSantri(\'batal_bebas\')">↩️ Ikut aturan Wi-Fi lagi</button></div>' +
+    '<p class="redup">Bebas aturan: untuk akun santri milik ustadz, musyrifah, atau pengurus. Tidak kena sanksi alpa, aturan libur, dan jam off.</p></div>';
 }
 function aksiSantri(a) {
   var s = ST._sAktif, akt = String(s.statusKeaktifan || 'Aktif').toLowerCase() === 'aktif';
@@ -764,6 +826,12 @@ function aksiSantri(a) {
   if (a === 'wifiubah') {
     var u = prompt('Username Wi-Fi:', s.wifiUserIndividu || ''); if (u === null) return; var p = prompt('Sandi Wi-Fi:', s.wifiPassIndividu || ''); if (p === null) return;
     return staf('post', 'UpdateWifiIndividu', { nama: s.nama, kamar: s.kamar, wifiUserIndividu: u.trim(), wifiPassIndividu: p.trim() }, selesai);
+  }
+  if (a === 'bebaskan' || a === 'batal_bebas') {
+    var pf = '';
+    if (a === 'bebaskan') { pf = prompt('Bebaskan ' + s.nama + ' dari aturan Wi-Fi santri sebagai: ustadz / musyrifah / pengurus', 'ustadz'); if (pf === null) return; }
+    else if (!confirm(s.nama + ' ikut aturan Wi-Fi santri lagi?')) return;
+    return staf('post', 'WifiAdmin', { aksi: a, nama: s.nama, kamar: s.kamar, idSantri: s.idSantri, profil: pf.trim().toLowerCase() }, selesai);
   }
   var al = '';
   if (a === 'blokir') { al = prompt('Alasan blokir Wi-Fi:', 'Pelanggaran'); if (al === null) return; }
@@ -875,6 +943,45 @@ function menuTombol(m, fungsi) {
     if (x[0] === '#') return '<p class="redup" style="margin:14px 0 6px"><b>' + x[1] + '</b></p>';
     return '<button class="kedua" style="width:100%;margin-bottom:8px;text-align:left" onclick="' + fungsi + '(\'' + x[0] + '\')">' + x[1] + '</button>';
   }).join('');
+}
+
+// ---------- Presensi asrama lewat web (iPhone / iPad) ----------
+function adalahIPhone() {
+  var ua = navigator.userAgent || '';
+  return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function namaPerangkat() { var ua = navigator.userAgent || ''; return /iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iPad' : 'iPhone'; }
+function infoPA(t) { if ($('paInfo')) $('paInfo').innerHTML = t; }
+function presensiAsramaWeb() {
+  if (!navigator.geolocation) return toast('Browser tidak mendukung lokasi.');
+  // Kamera dibuka langsung dari ketukan tombol (iPhone mewajibkan ini), lalu lokasi diambil
+  infoPA('📷 Ambil selfie dengan kamera depan…');
+  pilihFoto(function (b64) {
+    S._paFoto = b64; $('paMulai').disabled = true;
+    infoPA('📍 Mengambil lokasi… izinkan akses lokasi bila diminta.');
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var c = pos.coords; S._paLok = { lat: c.latitude, lng: c.longitude, akurasi: c.accuracy };
+      $('paMulai').disabled = false; kirimPresensiWeb('');
+    }, function (e) {
+      $('paMulai').disabled = false;
+      infoPA('❌ Lokasi tidak bisa diambil' + (e && e.code === 1 ? ': akses lokasi ditolak. Buka Pengaturan iPhone → Privasi & Keamanan → Layanan Lokasi → Safari (atau Chrome): "Saat Digunakan", lalu coba lagi.' : '. Pastikan Layanan Lokasi menyala lalu coba lagi.'));
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }, 'user');
+}
+function kirimPresensiWeb(alasan) {
+  infoPA('⏳ Mengirim presensi…');
+  var isi = { lat: S._paLok.lat, lng: S._paLok.lng, akurasi: S._paLok.akurasi, fotoBase64: S._paFoto, alasan: alasan || '', perangkat: navigator.userAgent + (namaPerangkat() === 'iPad' ? ' iPad' : '') };
+  google.script.run.withSuccessHandler(function (d) {
+    if (d && d.kode === 'SESI') { keluar(true); return toast(d.message); }
+    if (d && d.kode === 'PERLU_ALASAN') {
+      var a = prompt(d.message, ''); if (a && a.trim().length >= 3) return kirimPresensiWeb(a.trim());
+      return infoPA('Presensi dibatalkan: alasan terlambat wajib diisi.');
+    }
+    var ok = d && (d.status === 'success' || d.status === 'duplicate');
+    infoPA((ok ? '✅ ' : '❌ ') + esc((d && d.message) || 'Gagal.'));
+    toast((d && d.message) || 'Gagal.');
+    if (d && d.status === 'success') { S._paFoto = ''; setTimeout(function () { if (S.tab === 'presensi') buka('presensi'); }, 2500); }
+  }).withFailureHandler(function (e) { infoPA('❌ Gagal terhubung: ' + esc(e.message || e)); }).webPresensiAsrama(S.token, JSON.stringify(isi));
 }
 
 // Konfirmasi perpulangan (muncul otomatis di beranda saat Wi-Fi mati karena perpulangan)
@@ -1217,7 +1324,7 @@ function putusAward(i, ya) {
 function vPeringkatA() { staf('post', 'PeringkatDisiplin', {}, function (d) { if (!sukses(d)) return gagalTampil(d); tampil(htmlPeringkat(d)); }); }
 
 // --- pengurus dari santri ---
-var PERAN_PS = ['lorong', 'keamanan', 'lurah', 'kebersihan', 'musyrifah', 'dokumentasi', 'peribadatan'];
+var PERAN_PS = ['lorong', 'keamanan', 'lurah', 'kebersihan', 'musyrifah', 'dokumentasi', 'peribadatan', 'pendidikan'];
 function vPengurus() {
   staf('post', 'GetPengurusSantri', {}, function (d) {
     if (!sukses(d)) return gagalTampil(d);
@@ -1429,6 +1536,7 @@ var LABEL_SETELAN = {
   ngaji_akhir_sampai_subuh: 'Akhir ngaji Subuh sampai', ngaji_akhir_sampai_maghrib: 'Akhir ngaji Maghrib sampai', ngaji_akhir_sampai_isya: 'Akhir ngaji Isya sampai', kios_jadwal_layar: 'HP kios: jadwal layar menyala',
   ambang_alpa_asrama: 'Ambang alpa asrama', ambang_terlambat_asrama: 'Ambang terlambat asrama', ambang_alpa_ngaji: 'Ambang alpa ngaji', jadwal_takziran: 'Jadwal takziran', tagihan_default: 'Tagihan syahriah bawaan',
   wifi_user: 'Wi-Fi umum: user', wifi_pass: 'Wi-Fi umum: sandi', libur_wifi_konfirmasi: 'Libur: Wi-Fi wajib konfirmasi', wajib_token: 'Wajib token', santri_demo: 'Santri demo (peninjau)', sesi_ngaji_umum: 'Sesi ngaji umum',
+  area_pondok: 'Libur: area lingkungan pondok (lat,lng; lat,lng; …)', titik_asrama_libur: 'Libur: titik tambahan (Nama|lat,lng)', radius_asrama_libur: 'Libur: radius tiap titik pondok (meter)',
   url_login_gmail: 'Portal web: alamat proyek Login Gmail (/exec)', web_login_ibu: 'Portal web: boleh masuk dengan nama ibu (true/false)'
 };
 function kelompokSetelan(k) {
